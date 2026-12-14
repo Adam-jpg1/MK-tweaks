@@ -13,6 +13,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Validate signing script syntax
+        shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content ./sign.ps1 -Raw))
       - run: node playtest.mjs --check
       - run: ./build.ps1
         shell: pwsh
@@ -46,31 +50,35 @@ jobs:
           name: MKFortniteOptimizer
           path: out/MKFortniteOptimizer.exe
           if-no-files-found: error
-      - name: Package the separate portable playtest
-        shell: pwsh
-        run: ./portable/build.ps1
-      - name: Test the launcher and signed activation without SDKs on PATH
+      - name: Build and launch standalone playtest
         shell: pwsh
         run: |
+          dotnet publish App -c Debug -p:StandalonePlaytest=true -o out/standalone
+          if ($LASTEXITCODE -ne 0) { throw 'Playtest publish failed' }
+          if (@(Get-ChildItem out/standalone).Count -ne 1) { throw 'Expected one file' }
+          Rename-Item out/standalone/MKFortniteOptimizer.exe MK-Tweaks-Playtest.exe
+          $exe = Resolve-Path out/standalone/MK-Tweaks-Playtest.exe
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+          "MK-Tweaks-Playtest.exe SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+          Write-Host "Playtest SHA-256 $hash"
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          $env:DOTNET_ROOT = "$env:RUNNER_TEMP\empty"
-          $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = "$env:RUNNER_TEMP\portable-native"
-          $launcher = Start-Process $env:ComSpec -ArgumentList '/d /c call "Start Tweaks.cmd"' -WorkingDirectory ./out/portable -PassThru
+          $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = "$env:RUNNER_TEMP\playtest-native"
+          $app = Start-Process $exe.Path -PassThru
           try {
             foreach ($i in 1..45) {
               Start-Sleep 1
-              $app = Get-Process -Name MKFortniteOptimizer -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Tweaks - Playtest'
-              if ($app -and $app.Responding) { break }
-              if ($launcher.HasExited) { throw 'Launcher exited before activation' }
+              $app.Refresh()
+              if ($app.HasExited) { throw 'Playtest exited early' }
+              if ($app.MainWindowTitle -eq 'Tweaks - Playtest' -and $app.Responding) { break }
             }
-            if (!$app -or !$app.Responding) { throw 'Playtest did not activate' }
+            if ($app.MainWindowTitle -ne 'Tweaks - Playtest' -or !$app.Responding) { throw 'Playtest failed to open' }
             $app.CloseMainWindow() | Out-Null
-            if (!$launcher.WaitForExit(15000)) { throw 'Launcher did not shut down' }
+            if (!$app.WaitForExit(10000)) { throw 'Playtest failed to close' }
           } finally {
-            if (!$launcher.HasExited) { taskkill.exe /PID $launcher.Id /T /F }
+            if (!$app.HasExited) { $app.Kill() }
           }
       - uses: actions/upload-artifact@v4
         with:
           name: MK-Tweaks-Playtest
-          path: out/portable/
+          path: out/standalone/MK-Tweaks-Playtest.exe
           if-no-files-found: error

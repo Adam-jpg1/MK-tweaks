@@ -42,11 +42,16 @@ class MainViewModel
     }
     public Task Activate(string? key) => Work(async () =>
     {
+#if DEBUG && STANDALONE_PLAYTEST
+        Active = true;
+        Report("Playtest", "Local testing only. Changes persist until you undo them.");
+#else
         await Guard("License", async () =>
         {
             var result = await Task.Run(() => new License(files).Check(key));
             Active = true; Report("License", result);
         });
+#endif
         if (key == null)
         {
             await Guard("Detection", async () =>

@@ -6,11 +6,22 @@ Members run one EXE as their ordinary Windows account. No installer, administrat
 
 ## Send a Windows playtest to a friend
 
-On GitHub open Actions → Windows build → a successful run → Artifacts → **MK-Tweaks-Playtest**. Send that ZIP intact. The recipient extracts everything and double-clicks **Start Tweaks.cmd** on Windows 10/11 x64. No SDK, Node install, or access to your laptop is needed.
-
-This separate Debug package generates temporary signing credentials and a fresh key locally, then activates against its own loopback Worker using in-memory SQLite. Anyone holding the ZIP can test independently. Keep it within your test group. It cannot issue production licenses. The production artifact uses the configured HTTPS service.
+On GitHub open Actions → Windows build → a successful run → Artifacts → **MK-Tweaks-Playtest**. Extract the GitHub ZIP once. Share just **MK-Tweaks-Playtest.exe** for Windows 10/11 x64. This standalone Debug build needs no scripts, Node.js, administrator privileges or license server. Anyone with it can use it. Keep it within your test group. The Release build still requires activation.
 
 Changes persist. Use Undo All before finishing and skip permanent cleanup.
+
+### Windows security warnings
+
+The GitHub build is unsigned. Compare its SHA-256 with the Windows workflow summary using PowerShell in the extracted folder.
+
+```powershell
+Get-FileHash .\MK-Tweaks-Playtest.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\MK-Tweaks-Playtest.exe
+```
+
+A matching hash confirms the file matches the build. It does not establish safety. If Windows blocks the file, leave protections enabled and record the exact warning. For a Defender detection, check Windows Security → Virus & threat protection → Protection history. Keep the file quarantined during investigation. The publisher can submit a suspected false positive to [Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission). For a managed PC contact the administrator.
+
+For distribution, sign the final published EXE with a trusted Authenticode code-signing certificate or Microsoft Artifact Signing. Use a timestamp, verify the signature, and share the hash of the signed file. This is separate from MK license token signing. New signed apps may still receive SmartScreen reputation warnings.
 
 ## Quick in-game test on your own Windows PC
 
@@ -107,3 +118,14 @@ Reset clears the PC binding so the next activation can claim the key. Revocation
 ## 6. Share through GitHub Releases
 
 Open the repository on GitHub, select Releases → Draft a new release, create a tag such as v1.0.0 at the tested commit, name the release and attach only MKFortniteOptimizer.exe. Include its SHA-256 hash from build.ps1 and release notes. Select Publish release and share the release link with your members. A private repository requires individual repository access for downloads. Never attach the CSV or secret file. Unsigned executables can trigger Windows SmartScreen warnings. Members should verify the source and checksum before opening. Code signing is recommended.
+
+## Signing with an existing Windows publisher certificate
+
+Install the Windows SDK Signing Tools and use a Developer PowerShell window with signtool.exe on PATH. Install your trusted RSA code-signing certificate in Current User → Personal following your provider's instructions. Keep its key on your signing device. Confirm the unsigned build hash first. From the project root run the commands below, using the actual path to the extracted EXE, the certificate thumbprint and the provider's RFC 3161 timestamp URL.
+
+```powershell
+Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Subject, Thumbprint
+.\sign.ps1 -Exe .\MK-Tweaks-Playtest.exe -Thumbprint 'YOUR_THUMBPRINT' -TimestampUrl 'https://YOUR_PROVIDER_TIMESTAMP_URL'
+```
+
+The script signs in place and reports the new hash after verification. Distribute the verified signed copy. For managed laptops ask the device administrator to review the signed app and publisher under their policy. Keep Smart App Control enabled.

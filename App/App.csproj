@@ -2,7 +2,7 @@
  <PropertyGroup>
   <TargetFramework>net10.0-windows</TargetFramework>
   <OutputType>WinExe</OutputType>
-  <DefineConstants Condition="'$(Configuration)' == 'Debug' and '$(PortableTest)' == 'true'">$(DefineConstants);LOCAL_PLAYTEST;PORTABLE_TEST</DefineConstants>
+  <DefineConstants Condition="'$(Configuration)' == 'Debug' and '$(StandalonePlaytest)' == 'true'">$(DefineConstants);STANDALONE_PLAYTEST</DefineConstants>
   <UseWPF>true</UseWPF>
   <EnableWindowsTargeting>true</EnableWindowsTargeting>
   <AssemblyName>MKFortniteOptimizer</AssemblyName>
