@@ -1,0 +1,36 @@
+name: Windows build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: ./build.ps1
+        shell: pwsh
+      - name: Check that the published window opens
+        shell: pwsh
+        run: |
+          $app = Start-Process ./out/MKFortniteOptimizer.exe -PassThru
+          try {
+            if (!$app.WaitForInputIdle(30000)) { throw 'Startup timeout' }
+            Start-Sleep 5
+            $app.Refresh()
+            if ($app.HasExited -or !$app.Responding -or $app.MainWindowTitle -ne 'MK Fortnite Optimizer') {
+              throw 'Window did not open'
+            }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MKFortniteOptimizer
+          path: out/MKFortniteOptimizer.exe
+          if-no-files-found: error
