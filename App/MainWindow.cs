@@ -8,8 +8,9 @@ using Microsoft.Win32;
 class MainWindow : Window
 {
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
+        if (args is ["--mk-capture", var nonce] && Guid.TryParseExact(nonce,"N",out var id)) { Environment.ExitCode = Benchmark.Helper(id).GetAwaiter().GetResult(); return; }
         using var mutex = new Mutex(true, @"Local\MKFortniteOptimizer-" + System.Security.Principal.WindowsIdentity.GetCurrent().User, out bool first);
         if (!first) return;
         var app = new Application();

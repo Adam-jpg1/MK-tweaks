@@ -17,4 +17,19 @@
   <ApplicationIcon>mk.ico</ApplicationIcon>
  </PropertyGroup>
  <ItemGroup><ProjectReference Include="../Core/Core.csproj"/></ItemGroup>
+ <PropertyGroup>
+  <PresentMonFile>PresentMon-2.6.1-x64.exe</PresentMonFile>
+ </PropertyGroup>
+ <ItemGroup>
+  <EmbeddedResource Include="obj/$(PresentMonFile)" LogicalName="Intel.PresentMon"/>
+  <EmbeddedResource Include="PresentMon-LICENSE.txt" LogicalName="Intel.Notice"/>
+ </ItemGroup>
+ <Target Name="ResolvePresentMon" BeforeTargets="PrepareForBuild">
+  <DownloadFile SourceUrl="https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/$(PresentMonFile)"
+                DestinationFolder="obj" DestinationFileName="$(PresentMonFile)" Condition="!Exists('obj/$(PresentMonFile)')" />
+  <GetFileHash Files="obj/$(PresentMonFile)" Algorithm="SHA256">
+   <Output TaskParameter="Hash" PropertyName="PresentMonHash"/>
+  </GetFileHash>
+  <Error Condition="'$(PresentMonHash)' != '809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a'" Text="Intel PresentMon integrity check failed."/>
+ </Target>
 </Project>

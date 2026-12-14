@@ -20,6 +20,8 @@ jobs:
       - run: node playtest.mjs --check
       - run: ./build.ps1
         shell: pwsh
+      - name: Trace the isolated Windows graphics fixture and analyze with PresentMon
+        run: dotnet run --project CaptureCheck -c Release
       - name: Check that the published window opens
         shell: pwsh
         run: |

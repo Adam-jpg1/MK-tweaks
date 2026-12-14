@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net10.0-windows</TargetFramework>
+  <OutputType>Exe</OutputType>
+  <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+ </PropertyGroup>
+ <ItemGroup>
+  <ProjectReference Include="../Core/Core.csproj"/>
+  <Compile Include="../App/Benchmark.cs" Link="Benchmark.cs"/>
+  <Compile Include="../App/DxgiTrace.cs" Link="DxgiTrace.cs"/>
+  <EmbeddedResource Include="../App/obj/PresentMon-2.6.1-x64.exe" LogicalName="Intel.PresentMon"/>
+ </ItemGroup>
+</Project>
