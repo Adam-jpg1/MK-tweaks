@@ -8,3 +8,6 @@ out/
 .env*
 .wrangler/
 node_modules/
+
+private.key.json
+MK-Tweaks-Admin/

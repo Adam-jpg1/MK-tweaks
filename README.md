@@ -4,6 +4,18 @@ Windows 10/11 x64 · .NET 10 WPF · MK Discord
 
 Members run one EXE as their ordinary Windows account. No installer, administrator prompt or separate .NET runtime is required. **Configure your own license service and Discord invite before distributing a build.** The unconfigured build lets you inspect activation and recovery. It refuses activation.
 
+## First launch for the server owner
+
+Use this shortcut for a **new** Cloudflare account on the Workers Free plan. The numbered manual setup below is an alternative. Do not run both. You need Node.js 24 LTS (with npm) and the .NET 10 x64 SDK on the publisher PC only.
+
+1. In Cloudflare open Workers & Pages. Register a free workers.dev subdomain if prompted. You do not need a domain purchase or a paid plan.
+2. Extract the project ZIP. In File Explorer open the folder containing launch.mjs, type powershell into the address bar and press Enter.
+3. Run `node launch.mjs`. Approve Wrangler's Cloudflare sign-in in your browser. This publishes a Worker, creates a D1 database and uploads two secrets. It runs tests, sets the public URL and public key in App/AppConfig.cs, builds a licensed EXE and issues one test key. If a subdomain is missing, configure workers.dev and rerun from the same profile.
+4. Open **out/licensed/MKFortniteOptimizer.exe** and activate with the key shown. If the new Worker needs DNS propagation, wait and run `node launch.mjs keys 1`. For five additional keys use `node launch.mjs keys 5`.
+5. Keep an encrypted backup of **%USERPROFILE%\MK-Tweaks-Admin**. It contains the admin credential, signing key, deployment configuration and generated CSV files. Never send that folder, keys or token screenshots to anyone. Reuse the same Windows profile and Cloudflare account on reruns. Each successful setup issues one new key. The generated public settings are local to this project copy. The GitHub build will still be unconfigured unless you commit only the public values in AppConfig.cs.
+
+The EXE is unsigned. Cloudflare validates MK licenses and does not establish a trusted Windows publisher. For a no-cost distribution option review [Microsoft Store enrollment](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account) and [Store MSIX signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). This needs separate packaging, compatibility testing including settings and elevated capture, and Store approval. Do not disable Smart App Control or other security features.
+
 ## PC scan and benchmarking
 
 Read [the evidence, risk and undo notes](RESEARCH.md) before experimenting. The original working version is saved as [backup/pre-benchmark-2a2b57e](https://github.com/Adam-jpg1/MK-tweaks/tree/backup/pre-benchmark-2a2b57e).

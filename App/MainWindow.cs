@@ -155,8 +155,9 @@ partial class MainWindow : Window
         nav.Children.Add(Label("PLAYTEST", 12, Muted));
         nav.Children.Add(Label("Changes affect this PC. Use Undo All to restore saved settings.", 13, Muted));
 #else
-        nav.Children.Add(Label("COMMUNITY", 12, Muted)); nav.Children.Add(discord());
+        nav.Children.Add(Label("COMMUNITY", 12, Muted));
 #endif
+        nav.Children.Add(discord());
         if (recovery) nav.Children.Add(Click("Back to activation", () => { recovery = false; vm.Report("Opened", "Activation"); Draw(); }));
         page.Children.Add(Label(section, 26));
         if (section == "Benchmark") { BenchmarkPage(); return; }
