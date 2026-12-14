@@ -18,6 +18,7 @@ jobs:
       - name: Check that the published window opens
         shell: pwsh
         run: |
+          $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = Join-Path $env:RUNNER_TEMP 'mk-extracted'
           $app = Start-Process ./out/MKFortniteOptimizer.exe -PassThru
           try {
             if (!$app.WaitForInputIdle(30000)) { throw 'Startup timeout' }
@@ -25,6 +26,10 @@ jobs:
             $app.Refresh()
             if ($app.HasExited -or !$app.Responding -or $app.MainWindowTitle -ne 'MK Fortnite Optimizer') {
               throw 'Window did not open'
+            }
+            $runtime = $app.Modules | Where-Object ModuleName -eq 'coreclr.dll'
+            if (!$runtime -or !$runtime.FileName.StartsWith($env:DOTNET_BUNDLE_EXTRACT_BASE_DIR, [StringComparison]::OrdinalIgnoreCase)) {
+              throw 'App did not load its bundled runtime'
             }
           } finally {
             if (!$app.HasExited) { $app.Kill() }
