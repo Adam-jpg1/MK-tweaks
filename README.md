@@ -4,6 +4,14 @@ Windows 10/11 x64 · .NET 10 WPF · MK Discord
 
 Members run one EXE as their ordinary Windows account. No installer, administrator prompt or separate .NET runtime is required. **Configure your own license service and Discord invite before distributing a build.** The unconfigured build lets you inspect activation and recovery. It refuses activation.
 
+## Send a Windows playtest to a friend
+
+On GitHub open Actions → Windows build → a successful run → Artifacts → **MK-Tweaks-Playtest**. Send that ZIP intact. The recipient extracts everything and double-clicks **Start Tweaks.cmd** on Windows 10/11 x64. No SDK, Node install, or access to your laptop is needed.
+
+This separate Debug package generates temporary signing credentials and a fresh key locally, then activates against its own loopback Worker using in-memory SQLite. Anyone holding the ZIP can test independently. Keep it within your test group. It cannot issue production licenses. The production artifact uses the configured HTTPS service.
+
+Changes persist. Use Undo All before finishing and skip permanent cleanup.
+
 ## Quick in-game test on your own Windows PC
 
 1. Install [Node.js 24 LTS](https://nodejs.org/en/download) and the [.NET 10 x64 SDK](https://dotnet.microsoft.com/download/dotnet/10). Close any other copy of Tweaks.

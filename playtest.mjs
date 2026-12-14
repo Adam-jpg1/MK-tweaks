@@ -46,7 +46,8 @@ const server=createServer(async(req,res)=>{
 server.listen(0,"127.0.0.1")
 await once(server,"listening")
 const url="http://127.0.0.1:"+server.address().port
-const dir=mkdtempSync(join(tmpdir(),"mk-playtest-"))
+const portable=process.argv.includes("--portable")
+const dir=portable?null:mkdtempSync(join(tmpdir(),"mk-playtest-"))
 try{
   if(check){
     const post=(hwid)=>fetch(url+"/activate",{method:"POST",body:JSON.stringify({key,hwid})})
@@ -54,25 +55,35 @@ try{
     assert.equal((await (await post("b".repeat(64))).json()).error,"used")
     console.log("Local activation and second PC refusal passed")
   }
-  for(const file of ["App","Core","Directory.Build.props"])
-    cpSync(file,join(dir,file),{recursive:true,filter:f=>!["bin","obj"].includes(basename(f))})
-  writeFileSync(join(dir,"App","AppConfig.cs"),`static class AppConfig {
-    public const string LicenseServerUrl = "${url}";
-    public const string LicensePublicKey = "${pub}";
-    public const string DiscordInviteUrl = "";
-  }`)
-  writeFileSync(join(dir,"Directory.Build.targets"),`<Project><PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-    <DefineConstants>$(DefineConstants);LOCAL_PLAYTEST</DefineConstants>
-  </PropertyGroup></Project>`)
-  if(!check)console.log("\nPaste this session key into Tweaks and click Activate:\n\n"+key+"\n\nKeep this window open. Close Tweaks when finished.\n")
-  const args=check?["build","App"]:["run","--project","App"]
-  const child=spawn("dotnet",[...args,"-c","Debug"],{cwd:dir,stdio:"inherit"})
-  const [code]=await once(child,"exit")
-  if(code!==0)throw Error("Install the .NET 10 x64 SDK and retry.")
+  if(portable){
+    console.log("Opening Tweaks Playtest. Leave this window open until you close Tweaks.")
+    const app=spawn(join(process.cwd(),"MKFortniteOptimizer.exe"),[],{
+      stdio:"inherit",
+      env:{...process.env,MK_TEST_URL:url,MK_TEST_PUBLIC:pub,MK_TEST_SESSION:key}
+    })
+    const [status]=await once(app,"exit")
+    if(status!==0)throw Error("Tweaks closed unexpectedly. Extract all files and try again.")
+  }else{
+    for(const file of ["App","Core","Directory.Build.props"])
+      cpSync(file,join(dir,file),{recursive:true,filter:f=>!["bin","obj"].includes(basename(f))})
+    writeFileSync(join(dir,"App","AppConfig.cs"),`static class AppConfig {
+      public const string LicenseServerUrl = "${url}";
+      public const string LicensePublicKey = "${pub}";
+      public const string DiscordInviteUrl = "";
+    }`)
+    writeFileSync(join(dir,"Directory.Build.targets"),`<Project><PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+      <DefineConstants>$(DefineConstants);LOCAL_PLAYTEST</DefineConstants>
+    </PropertyGroup></Project>`)
+    if(!check)console.log("\nPaste this session key into Tweaks and click Activate:\n\n"+key+"\n\nKeep this window open. Close Tweaks when finished.\n")
+    const args=check?["build","App"]:["run","--project","App"]
+    const child=spawn("dotnet",[...args,"-c","Debug"],{cwd:dir,stdio:"inherit"})
+    const [code]=await once(child,"exit")
+    if(code!==0)throw Error("Install the .NET 10 x64 SDK and retry.")
+  }
 }finally{
   server.close()
   db.close()
-  rmSync(dir,{recursive:true,force:true,maxRetries:3})
+  if(dir)rmSync(dir,{recursive:true,force:true,maxRetries:3})
   if(!check && process.env.APPDATA)
     rmSync(join(process.env.APPDATA,"MKOptimizer","playtest-"+await hash(pub)+".dat"),{force:true})
 }

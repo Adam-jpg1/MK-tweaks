@@ -1,0 +1,16 @@
+MK Tweaks | Windows 10/11 x64 playtest
+
+1. Extract all files to a local folder. Close any other copy of Tweaks.
+2. Double-click Start Tweaks.cmd and keep the terminal open.
+3. Check your baseline in Fortnite. Test one setting at a time.
+
+This test package runs its own temporary licensing service on this PC only.
+Anyone with the ZIP can start a session. No account or separate installs needed.
+The regular Discord license service is not involved. Do not use a production key.
+
+Settings are real and persist after closing. Undo All restores saved settings.
+Skip Clean temporary files. Deleted files cannot be restored.
+The backup is shared with other versions of Tweaks under %APPDATA%\MKOptimizer.
+Boost requires Fortnite to be running. If Windows denies it, skip it.
+
+The app is unsigned. Verify the ZIP's source before opening.

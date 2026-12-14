@@ -112,7 +112,17 @@ class MainWindow : Window
                 if (!vm.Busy && priorityLabel != null) priorityLabel.Text = status;
             }
         };
-        Loaded += async (_, _) => { Draw(); SnowState(); poll.Start(); await vm.Activate(null); };
+        Loaded += async (_, _) =>
+        {
+            Draw(); SnowState(); poll.Start();
+            await vm.Activate(null);
+#if DEBUG && PORTABLE_TEST
+            var session = Environment.GetEnvironmentVariable("MK_TEST_SESSION");
+            if (!vm.Active && !string.IsNullOrEmpty(session)) await vm.Activate(session);
+            if (vm.Active) Title = "Tweaks - Playtest";
+            else vm.Report("Playtest", "Extract the whole ZIP and open Start Tweaks.cmd.", "Failed");
+#endif
+        };
         void SnowState() => snow.Play(toggle.IsChecked == true && !running && WindowState != WindowState.Minimized);
     }
     void Draw()
@@ -133,7 +143,12 @@ class MainWindow : Window
         }
         foreach (var name in new[] { "Optimize", "Presets", "System" })
             nav.Children.Add(Click(name, () => { section = name; vm.Report("Opened", name); Draw(); scroll.ScrollToTop(); }, section == name));
+#if DEBUG && PORTABLE_TEST
+        nav.Children.Add(Label("PLAYTEST", 12, Muted));
+        nav.Children.Add(Label("Changes affect this PC. Use Undo All to restore saved settings.", 13, Muted));
+#else
         nav.Children.Add(Label("COMMUNITY", 12, Muted)); nav.Children.Add(discord());
+#endif
         if (recovery) nav.Children.Add(Click("Back to activation", () => { recovery = false; vm.Report("Opened", "Activation"); Draw(); }));
         page.Children.Add(Label(section, 26));
         if (section == "Presets") { Presets(); return; }
