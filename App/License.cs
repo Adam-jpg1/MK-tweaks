@@ -9,13 +9,19 @@ class License(IFiles files)
 {
     static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) };
     static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+#if DEBUG && LOCAL_PLAYTEST
+    static readonly string Name = "playtest-" + Hash(AppConfig.LicensePublicKey) + ".dat";
+    static bool Allowed(Uri uri) => uri.Scheme == "http" && uri.Host == "127.0.0.1";
+#else
     const string Name = "license.dat";
+    static bool Allowed(Uri uri) => uri.Scheme == "https";
+#endif
     public async Task<string> Check(string? key)
     {
         string? saved = key == null ? files.Read(Name) : null;
         if (saved == "null") saved = null;
         if (saved == null && key == null) throw new Skip("Enter your MK key to get started.");
-        if (!Uri.TryCreate(AppConfig.LicenseServerUrl, UriKind.Absolute, out var url) || url.Scheme != "https" || string.IsNullOrEmpty(AppConfig.LicensePublicKey))
+        if (!Uri.TryCreate(AppConfig.LicenseServerUrl, UriKind.Absolute, out var url) || !Allowed(url) || string.IsNullOrEmpty(AppConfig.LicensePublicKey))
             throw new IOException("License server not configured. Contact MK.");
         var guid = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography", "MachineGuid", null) as string;
         if (!Guid.TryParse(guid, out _)) throw new IOException("Windows PC identifier unavailable.");

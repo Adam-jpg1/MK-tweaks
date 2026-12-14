@@ -4,6 +4,14 @@ Windows 10/11 x64 · .NET 10 WPF · MK Discord
 
 Members run one EXE as their ordinary Windows account. No installer, administrator prompt or separate .NET runtime is required. **Configure your own license service and Discord invite before distributing a build.** The unconfigured build lets you inspect activation and recovery. It refuses activation.
 
+## Quick in-game test on your own Windows PC
+
+1. Install [Node.js 24 LTS](https://nodejs.org/en/download) and the [.NET 10 x64 SDK](https://dotnet.microsoft.com/download/dotnet/10). Close any other copy of Tweaks.
+2. Download the [source ZIP](https://github.com/Adam-jpg1/MK-tweaks/archive/refs/heads/main.zip), extract all files, then double-click Playtest.cmd. Allow time for the first build.
+3. Leave the terminal open. Copy its fresh MK key into Tweaks and select Activate. This runs a temporary Debug build with a local-only signing service, real signature checks and a separate token. It does not deploy a Worker or require a Discord invite.
+4. Record a baseline in Fortnite. Exit the game, apply one setting, and repeat the same scene. Boost requires a running game. Changes affect your real Windows account and persist after closing. Skip cleanup. Use Undo All to restore reversible settings.
+5. Close Tweaks to stop the local service. Reopen Playtest.cmd for a new key next time. Do not distribute this development setup. Follow the steps below for a production release.
+
 ## 1. Prepare the server
 
 You need a Cloudflare account with Workers and D1 enabled, a GitHub account, [Node.js 24 LTS](https://nodejs.org/), [Git](https://git-scm.com/) and the [.NET 10 x64 SDK](https://dotnet.microsoft.com/download/dotnet/10). Install those on your build PC, then open a fresh PowerShell window. For the first checkout run
