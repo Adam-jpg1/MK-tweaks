@@ -27,9 +27,15 @@ jobs:
             if ($app.HasExited -or !$app.Responding -or $app.MainWindowTitle -ne 'MK Fortnite Optimizer') {
               throw 'Window did not open'
             }
-            $runtime = $app.Modules | Where-Object ModuleName -eq 'coreclr.dll'
-            if (!$runtime -or !$runtime.FileName.StartsWith($env:DOTNET_BUNDLE_EXTRACT_BASE_DIR, [StringComparison]::OrdinalIgnoreCase)) {
-              throw 'App did not load its bundled runtime'
+            # .NET 10 links CoreCLR into singlefilehost. WPF extracts native libraries.
+            $modules = (Get-Process -Id $app.Id).Modules
+            $native = $modules | Where-Object ModuleName -eq 'wpfgfx_cor3.dll'
+            Write-Host "WPF rendering library $($native.FileName)"
+            if (!$native -or !$native.FileName.StartsWith($env:DOTNET_BUNDLE_EXTRACT_BASE_DIR, [StringComparison]::OrdinalIgnoreCase)) {
+              throw 'WPF did not load from the published bundle'
+            }
+            if ($modules | Where-Object { $_.FileName -like '*\dotnet\shared\*' }) {
+              throw 'A shared .NET runtime was loaded'
             }
           } finally {
             if (!$app.HasExited) { $app.Kill() }
