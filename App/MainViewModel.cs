@@ -13,15 +13,62 @@ class MainViewModel
     readonly Disk files = new();
     readonly Games games = new();
     readonly Engine engine;
-    public MainViewModel() { engine = new(new Settings(), new Plans(), games, files); }
+    readonly Display display = new();
+    public Advice[]? Suggestions { get; private set; }
+    public Comparison Runs { get; } = new(new Benchmark());
+    public CancellationTokenSource? Recording { get; private set; }
+
+    public Task Scan() => Work(async () =>
+    {
+        Suggestions = null;
+        var data = await Scanner.Scan(Location, display);
+        Suggestions = Recommendations.For(data, DateOnly.FromDateTime(DateTime.Today)).ToArray();
+        Report("PC scan", "Completed. No settings changed.");
+    });
+    public Task Capture(bool after) => Work(async () =>
+    {
+        if (!Active) throw new Skip("Activate first.");
+        string name = after ? "After" : "Before";
+        using var cancel = new CancellationTokenSource();
+        Recording = cancel; Changed?.Invoke();
+        try
+        {
+            Report(name, "Preparing capture", "Started");
+            var progress = new Progress<string>(s => { if (Recording == cancel) Report(name, s, "Capture"); });
+            await Task.Run(() => Runs.Run(after, progress, cancel.Token));
+            Report(name, (after ? Runs.After : Runs.Before)!.Summary);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw new Skip("Capture cancelled. Previous results kept."); }
+        catch (OperationCanceledException) { throw new IOException("Capture timed out. Previous results kept."); }
+        catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) { throw new Skip("Capture permission declined."); }
+        finally { Recording = null; }
+    });
+    public Task TestDisplay(Func<bool> keep) => Work(async () =>
+    {
+        if (!Active) throw new Skip("Activate first.");
+
+        try
+        {
+            string applied = await Task.Run(() => engine.Run(8, Location, false, true));
+            bool accepted = false;
+            try { accepted = keep(); }
+            finally
+            {
+                if (!accepted) Report(Titles[8], await Task.Run(() => engine.Run(8, Location, true)));
+            }
+            if (accepted) Report(Titles[8], applied);
+        }
+        finally { Suggestions = null; await Refresh(); }
+    });
+    public MainViewModel() { engine = new(new Settings(), new Plans(), games, files, display); }
     public bool Active { get; private set; }
     public bool Busy { get; private set; }
     public string Location { get; private set; } = "";
     public string SystemInfo { get; private set; } = "Reading hardware…";
-    public string[] Status = new string[8];
+    public string[] Status = new string[9];
     public ObservableCollection<string> Log { get; } = [];
     public event Action? Changed;
-    public static readonly string[] Titles = ["", "High Performance", "Game Mode", "High-performance GPU", "Disable fullscreen optimizations", "Background recording off", "Clean temporary files", "Boost Fortnite"];
+    public static readonly string[] Titles = ["", "High Performance", "Game Mode", "High-performance GPU", "Disable fullscreen optimizations", "Background recording off", "Clean temporary files", "Boost Fortnite", "Display refresh rate"];
     public void Report(string action, string result, string state = "Success")
     {
         Log.Insert(0, $"{DateTime.Now:HH:mm:ss}    {state}    ·    {action}    {result}");
@@ -65,7 +112,7 @@ class MainViewModel
     public Task Browse(string path) => Work(async () =>
     {
         if (!Detection.Valid(files, path)) throw new IOException("Choose " + Detection.Exe);
-        files.Save("path.txt", path); Location = path; Report("Browse", path);
+        files.Save("path.txt", path); Location = path; Suggestions = null; Report("Browse", path);
         await Refresh();
     });
     public async Task Refresh()
@@ -73,13 +120,17 @@ class MainViewModel
         await Task.Run(() =>
         {
             SystemInfo = Hardware.Info(Location);
-            for (int i = 1; i <= 7; i++) try { Status[i] = engine.Status(i, Location); } catch { Status[i] = "Unknown"; }
+            for (int i = 1; i <= 8; i++) try { Status[i] = i == 7 ? PriorityStatus() : engine.Status(i, Location); } catch { Status[i] = "Unknown"; }
         });
     }
     public Task Apply(int id, bool undo, bool confirm) => Work(async () =>
     {
         if (!undo && !Active) throw new Skip("Activate first.");
-        foreach (int i in id == 0 ? Enumerable.Range(1, 7) : [id])
+        if (id == 8 && !undo) throw new Skip("Use the refresh preview.");
+        if (id is 0 or 8) Suggestions = null;
+        IEnumerable<int> plan = id != 0 ? [id] : undo ? Enumerable.Range(1, 8) : [1, 2, 3, 5, 6];
+        if (id == 0 && !undo) Report("Manual only", "Fullscreen compatibility, Boost and display refresh", "Skipped");
+        foreach (int i in plan)
         {
             var name = Titles[i];
             await Guard(name, async () => Report(name, await Task.Run(() => engine.Run(i, Location, undo, confirm))));
@@ -88,7 +139,7 @@ class MainViewModel
     });
     public string PriorityStatus()
     {
-        try { return engine.Status(7, Location); }
+        try { return games.Running() ? "Running" : "Not running"; }
         catch { return "Unknown"; }
     }
     public bool Running() => games.Running();

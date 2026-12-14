@@ -63,6 +63,66 @@ bytes[2] ^= 1;
 Throws<InvalidDataException>(() => (t with { payload = Convert.ToBase64String(bytes) }).Verify(vector.pub, vector.owner), "tamper");
 Throws<InvalidDataException>(() => t.Verify(vector.pub, "wrong"), "wrong machine");
 
+// Synthetic traces, no process or display APIs are used by these tests.
+string[] Csv(int count = 3000) => new[] { "Application,ProcessID,SwapChainAddress,MsBetweenPresents", "x,7,0xA,0", "x,7,0xB,250", "other,99,0xA,500" }
+    .Concat(Enumerable.Repeat("x,7,0xA,10", count)).ToArray();
+var sample = Csv();
+var baseline = Frames.Read(sample, 7);
+Assert(baseline.Count == 3000 && baseline.Average == 100 && baseline.Low == 100 && baseline.Spikes == 0, "dominant swap chain and PID only");
+sample[^1] = "x,7,0xA,100";
+var slow = Frames.Read(sample, 7);
+Assert(slow.Average < 100 && Math.Abs(slow.Low - 1000d / 13) < .001 && slow.Spikes == 1 && slow.Worst == 100, "slowest one percent and spike");
+Assert(slow.Compare(baseline).Contains("Spikes +1"), "signed run differences");
+sample[^1] = "x,7,0xA,NaN";
+Throws<InvalidDataException>(() => Frames.Read(sample, 7), "reject nonfinite timing");
+Throws<InvalidDataException>(() => Frames.Read(["bad header"], 7), "missing PresentMon metric");
+Throws<InvalidDataException>(() => Frames.Read(Csv(100), 7), "incomplete trace");
+Throws<InvalidDataException>(() => Frames.Read(Csv(), 88), "missing requested PID");
+var stub = new FakeRecorder(baseline);
+var pair = new Comparison(stub);
+void Record(bool after) => pair.Run(after, new Progress<string>(), default).GetAwaiter().GetResult();
+Throws<Skip>(() => Record(true), "baseline required");
+Record(false); stub.Result = slow; Record(true);
+Assert(pair.Before == baseline && pair.After == slow, "retain both runs");
+stub.Result = null;
+Throws<IOException>(() => Record(false), "recording failure");
+Assert(pair.Before == baseline && pair.After == slow, "failed run preserves comparison");
+stub.Result = baseline; Record(false);
+Assert(pair.After == null, "new baseline clears previous after");
+
+var panel = new FakeScreen();
+var store = new Fake();
+var displayEngine = new Engine(store, store, store, store, panel);
+Throws<Skip>(() => displayEngine.Run(8, path, false), "refresh must be chosen explicitly");
+store.Fail = true;
+Throws<IOException>(() => displayEngine.Run(8, path, false, true), "display backup failure");
+Assert(panel.Current.Hz == 60, "no display change before backup");
+store.Fail = false;
+displayEngine.Run(8, path, false, true);
+Assert(panel.Current.Hz == 144, "supported rate applied");
+Throws<Skip>(() => displayEngine.Run(8, path, false, true), "display double apply preserves original");
+panel.Current = panel.Current with { Identity = "other" };
+Throws<Skip>(() => displayEngine.Run(8, path, true), "reject different display");
+panel.Current = panel.Current with { Identity = "primary" };
+new Engine(store, store, store, store, panel).Run(8, path, true);
+Assert(panel.Current.Hz == 60, "restore display after reopening app");
+var day = new DateOnly(2026, 12, 13);
+var scan = new ScanData("Sample CPU", 4, 8192, 900, "No (seek penalty)",
+    [new("NVIDIA GeForce", "v1", day.AddDays(-210)), new("Intel", "v2", day)], panel.Inspect(),
+    [new("light", 1, 22), new("busy", 15, 30), new("large", 1, 1300)]);
+var advice = Recommendations.For(scan, day).ToArray();
+Assert(advice.Any(a => a.Tweak == 8) && advice.Any(a => a.Tweak == 3), "refresh and hybrid GPU suggestions");
+Assert(advice.Count(a => a.Detail.Contains("six months")) == 1 && advice.Count(a => a.Link != null) == 2, "dated driver review with vendor links");
+Assert(advice.Any(a => a.Detail.Contains("busy") && a.Detail.Contains("large") && !a.Detail.Contains("light")), "background app thresholds");
+Assert(advice.Any(a => a.Detail.Contains("16 GB")) && advice.Any(a => a.Detail.Contains("NVMe storage")), "RAM and drive advice");
+var unknown = Recommendations.For(scan with { Display = null, Cards = [], Load = null, Storage = null }, day).ToArray();
+Assert(!unknown.Any(a => a.Tweak is 8 or 3 || a.Link != null), "no hardware guesses when unavailable");
+Assert(!Recommendations.For(scan with { Display = new(panel.Current, 60) }, day).Any(a => a.Tweak == 8), "skip display at maximum");
+
+var offers = Recommendations.For(scan with { Offers = ["Display test driver"] }, day);
+Assert(offers.Any(a => a.Detail.Contains("Display test driver")), "report pending display driver without installing");
+var emptyOffer = Recommendations.For(scan with { Offers = [] }, day);
+Assert(emptyOffer.Any(a => a.Detail.Contains("does not prove the driver is current")), "empty offline catalog is inconclusive");
 record Vector(Token token, string owner, string id, string pub);
 class Fake : IRegs, IFiles, IPower, IGames
 {
@@ -100,4 +160,19 @@ class Fake : IRegs, IFiles, IPower, IGames
     public void Delete(Guid id) => Copy = null;
     public Game? Current() => Missing ? null : new(45, Start, Priority);
     public void Set(Game g, int priority) => Priority = priority;
+}
+class FakeScreen : IDisplay
+{
+    public ScreenMode Current = new("primary", 1920, 1080, 32, 0, 60);
+    public DisplayInfo Inspect() => new(Current, 144);
+    public void Set(ScreenMode value)
+    {
+        if (!Current.SameScreen(value)) throw new Skip("screen changed");
+        Current = value;
+    }
+}
+class FakeRecorder(Frames result) : IBenchmark
+{
+    public Frames? Result = result;
+    public Task<Frames> Record(IProgress<string> progress, CancellationToken cancel) => Task.FromResult(Result ?? throw new IOException());
 }

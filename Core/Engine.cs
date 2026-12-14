@@ -61,10 +61,10 @@ public static class Detection
         return Valid(f, last) ? last : "";
     }
 }
-public record Original(string Path, Raw?[] Values, Guid? Plan = null, Guid? Copy = null, Game? Process = null);
+public record Original(string Path, Raw?[] Values, Guid? Plan = null, Guid? Copy = null, Game? Process = null, ScreenMode? Screen = null);
 public record Archive(string Payload, string Digest);
 public class Skip(string reason) : Exception(reason);
-public class Engine(IRegs reg, IPower power, IGames games, IFiles files)
+public class Engine(IRegs reg, IPower power, IGames games, IFiles files, IDisplay? display = null)
 {
     const string Backup = "backup.json";
     static readonly Guid High = new("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
@@ -88,8 +88,8 @@ public class Engine(IRegs reg, IPower power, IGames games, IFiles files)
             if (Hash(a.Payload) != a.Digest) throw new InvalidDataException();
             var entries = JsonSerializer.Deserialize<Dictionary<int, Original>>(a.Payload)!;
             foreach (var (id, o) in entries)
-                if (id is < 1 or 6 or > 7 || o.Values.Length != Targets(id, o.Path).Length ||
-                    id == 1 && o.Plan == null || id == 7 && o.Process == null ||
+                if (id is < 1 or 6 or > 8 || o.Values.Length != Targets(id, o.Path).Length ||
+                    id == 8 && o.Screen == null || id == 1 && o.Plan == null || id == 7 && o.Process == null ||
                     id is 3 or 4 && !Path.IsPathFullyQualified(o.Path)) throw new InvalidDataException();
             return entries;
         }
@@ -117,6 +117,7 @@ public class Engine(IRegs reg, IPower power, IGames games, IFiles files)
         if (id == 6) return "Permanent";
         var o = Load().GetValueOrDefault(id);
         if (id is 3 or 4 && !Detection.Valid(files, path)) return o == null ? "Browse first" : "Undo available";
+        if (id == 8) return display!.Inspect().Current.Hz + " Hz";
         if (id == 1) return power.Active() == (o?.Copy ?? High) ? "Active" : "Inactive";
         if (id == 7) return games.Current()?.Priority switch { null => "Not running", 128 => "High", _ => "Normal or custom" };
         foreach (var t in Targets(id, path))
@@ -156,6 +157,13 @@ public class Engine(IRegs reg, IPower power, IGames games, IFiles files)
             if (!Detection.Valid(files, path)) throw new Skip("Browse to Fortnite first.");
             if (o != null && !StringComparer.OrdinalIgnoreCase.Equals(path, o.Path)) throw new Skip("Undo the previous installation first.");
         }
+        var panel = id == 8 ? display!.Inspect() : null;
+        if (panel != null && !undo)
+        {
+            if (!confirmed) throw new Skip("Use the display card to test refresh rate.");
+            if (o != null) throw new Skip("Undo your previous refresh change first.");
+            if (panel.Maximum <= panel.Current.Hz) throw new Skip("Already at the highest matching refresh rate.");
+        }
         var game = id == 7 ? games.Current() : null;
         if (id == 7 && !undo)
         {
@@ -166,12 +174,29 @@ public class Engine(IRegs reg, IPower power, IGames games, IFiles files)
         if (o == null)
         {
             o = new(path, Targets(id, path).Select(t => reg.Read(t.Key, t.Name)).ToArray(),
-                id == 1 ? power.Active() : null, id == 1 && !power.Available(High) ? Guid.NewGuid() : null, game);
+                id == 1 ? power.Active() : null, id == 1 && !power.Available(High) ? Guid.NewGuid() : null, game, panel?.Current);
             entries.Add(id, o);
         }
         Save(entries);
         string result = undo ? "Restored" : "Applied";
-        if (id == 1)
+        if (id == 8)
+        {
+            var mode = undo ? o.Screen! : panel!.Current with { Hz = panel.Maximum };
+            try
+            {
+                display!.Set(mode);
+                if (display.Inspect().Current != mode) throw new IOException("Display change not verified. Backup retained.");
+            }
+            catch when (!undo)
+            {
+                // A driver can accept the switch and then fail the verification query.
+                // Try an immediate rollback and leave the backup available for retry.
+                display!.Set(o.Screen!);
+                throw;
+            }
+            result += $" · {mode.Hz} Hz";
+        }
+        else if (id == 1)
         {
             if (undo)
             {

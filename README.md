@@ -4,6 +4,25 @@ Windows 10/11 x64 · .NET 10 WPF · MK Discord
 
 Members run one EXE as their ordinary Windows account. No installer, administrator prompt or separate .NET runtime is required. **Configure your own license service and Discord invite before distributing a build.** The unconfigured build lets you inspect activation and recovery. It refuses activation.
 
+## PC scan and benchmarking
+
+Read [the evidence, risk and undo notes](RESEARCH.md) before experimenting. The original working version is saved as [backup/pre-benchmark-2a2b57e](https://github.com/Adam-jpg1/MK-tweaks/tree/backup/pre-benchmark-2a2b57e).
+
+1. Choose **PC scan → Scan this PC**. Nothing is changed. The app checks CPU, installed and available memory, video adapters, the primary screen, other apps and the drive containing the detected game. CPU use is normalized across logical processors. A sample above 10% CPU or at least 1 GiB private working set prompts review. Results may include useful software. No tasks are closed.
+2. Review dated GPU drivers and cached Windows display driver offers. A package older than 180 days can still be current. Windows' local catalog may be stale or unavailable. The scan never contacts an update server or installs software. Vendor buttons open official sites only when clicked.
+3. Warm up the same Creative route. Open **Benchmark → Record Before**. If Windows requires capture rights, the app requests UAC for a separate graphics recorder only. Declining cancels capture. Return to Fortnite within eight seconds and play for 30 seconds. Keep the game visible. The header lets you cancel.
+4. Change one setting, then **Record After** on the same route. Repeat at least three pairs. A new Before clears After only on success. Results are local to the open window. Average FPS, 1% low, intervals over 33.33 ms and worst interval refer to submitted frames on the busiest swap chain. See [methodology](RESEARCH.md#measurement-contract). Background menus and frame generation can make results misleading.
+5. Test display refresh only at your desk. The tool asks Windows to test and apply the highest matching rate at the same resolution for this sign-in. Confirm within 15 seconds or it attempts to restore the old rate. Use Undo before switching monitors, resolutions or back to the old app. The older backup reader does not recognize the new display entry while it is active. If the screen has changed, reconnect the original screen and restore its resolution first.
+6. **Apply All** covers power, Game Mode, GPU and recording. Permanent cleanup requires separate consent. Fullscreen compatibility, priority and refresh require individual choices. **Undo All** includes all reversible changes, even without a license.
+
+### Capture details for builders
+
+The first build downloads the [Intel PresentMon 2.6.1 x64 console](https://github.com/GameTechDev/PresentMon/releases/tag/v2.6.1) into App/obj. The project checks its release SHA-256 on every build. To build with a cached binary, put the official PresentMon-2.6.1-x64.exe there. The single EXE embeds the tool and its [MIT notice](App/PresentMon-LICENSE.txt), available in Benchmark. No runtime download is needed.
+
+The recorder filters Windows DXGI events by PID from a process snapshot. It records no input, uses no hooks, and passes only a temporary ETL file to PresentMon in offline mode. It does not attach to Fortnite. Only a capture permission error triggers a UAC request. The helper has a fixed provider, duration and target, accepts no file paths and streams the trace back via a local pipe. The normal app verifies the tool hash before execution and removes temporary trace, executable and CSV files after analysis. Interrupted processes may leave temporary files. Security policy can block capture or the extracted Intel utility. Respect that policy.
+
+On Windows, after building the app, run `dotnet run --project CaptureCheck -c Release` from a Performance Log Users or authorized administrator session for the optional graphics integration test. It uses its own software-rendered window, never a live game. CI also checks scan and benchmark navigation on the standalone playtest. Core tests use fakes.
+
 ## Send a Windows playtest to a friend
 
 On GitHub open Actions → Windows build → a successful run → Artifacts → **MK-Tweaks-Playtest**. Extract the GitHub ZIP once. Share just **MK-Tweaks-Playtest.exe** for Windows 10/11 x64. This standalone Debug build needs no scripts, Node.js, administrator privileges or license server. Anyone with it can use it. Keep it within your test group. The Release build still requires activation.

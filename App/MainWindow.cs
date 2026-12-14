@@ -5,12 +5,12 @@ using System.Windows.Shell;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-class MainWindow : Window
+partial class MainWindow : Window
 {
     [STAThread]
     public static void Main(string[] args)
     {
-        if (args is ["--mk-capture", var nonce] && Guid.TryParseExact(nonce,"N",out var id)) { Environment.ExitCode = Benchmark.Helper(id).GetAwaiter().GetResult(); return; }
+        if (args is ["--mk-capture", var nonce] && Guid.TryParseExact(nonce, "N", out var id)) { Environment.ExitCode = Benchmark.Helper(id).GetAwaiter().GetResult(); return; }
         using var mutex = new Mutex(true, @"Local\MKFortniteOptimizer-" + System.Security.Principal.WindowsIdentity.GetCurrent().User, out bool first);
         if (!first) return;
         var app = new Application();
@@ -55,7 +55,7 @@ class MainWindow : Window
         {
             Data = new CombinedGeometry(GeometryCombineMode.Union, m, k),
             Stretch = Stretch.Uniform,
-            Fill = new LinearGradientBrush(Color.FromRgb(242,242,244), Color.FromRgb(105,106,110), 12)
+            Fill = new LinearGradientBrush(Color.FromRgb(242, 242, 244), Color.FromRgb(105, 106, 110), 12)
         });
         var brand = new StackPanel { Orientation = Orientation.Horizontal };
         brand.Children.Add(logo);
@@ -76,7 +76,16 @@ class MainWindow : Window
         layers.Children.Add(snow);
         var layout = new DockPanel { Margin = new(14, 8, 12, 9) }; layers.Children.Add(layout);
         var title = new DockPanel { Background = Brushes.Transparent, Margin = new(3, 0, 2, 8) };
-        var controls = Row(toggle, Click("—", () => WindowState = WindowState.Minimized), Click("×", Close));
+        var stop = Click("Cancel capture", () => { vm.Recording?.Cancel(); vm.Report("Capture", "Stopping…", "Requested"); });
+        stop.Visibility = Visibility.Collapsed;
+        Closing += (_, e) =>
+        {
+            if (!vm.Busy) return;
+            e.Cancel = true;
+            vm.Recording?.Cancel();
+            vm.Report("Close", "Waiting for the current operation to finish. Close again when ready.", "Skipped");
+        };
+        var controls = Row(stop, toggle, Click("—", () => WindowState = WindowState.Minimized), Click("×", Close));
         DockPanel.SetDock(controls, Dock.Right); title.Children.Add(controls);
         var brand = Branding(); brand.VerticalAlignment = VerticalAlignment.Center;
         title.Children.Add(brand);
@@ -94,6 +103,7 @@ class MainWindow : Window
         };
         vm.Changed += () =>
         {
+            stop.Visibility = vm.Recording != null ? Visibility.Visible : Visibility.Collapsed;
             page.IsEnabled = nav.IsEnabled = !vm.Busy;
             if (vm.Busy) return;
             if (vm.Active) { recovery = false; input.Clear(); }
@@ -139,7 +149,7 @@ class MainWindow : Window
                 Click("Restore changes without a key", () => { recovery = true; section = "Optimize"; vm.Report("Recovery", "Undo only"); Draw(); })));
             box.MaxWidth = 432; box.Margin = new(6, 14, 6, 10); page.Children.Add(box); return;
         }
-        foreach (var name in new[] { "Optimize", "Presets", "System" })
+        foreach (var name in new[] { "Optimize", "PC scan", "Benchmark", "Presets", "System" })
             nav.Children.Add(Click(name, () => { section = name; vm.Report("Opened", name); Draw(); scroll.ScrollToTop(); }, section == name));
 #if DEBUG && STANDALONE_PLAYTEST
         nav.Children.Add(Label("PLAYTEST", 12, Muted));
@@ -149,6 +159,8 @@ class MainWindow : Window
 #endif
         if (recovery) nav.Children.Add(Click("Back to activation", () => { recovery = false; vm.Report("Opened", "Activation"); Draw(); }));
         page.Children.Add(Label(section, 26));
+        if (section == "Benchmark") { BenchmarkPage(); return; }
+        if (section == "PC scan") { ScanPage(); return; }
         if (section == "Presets") { Presets(); return; }
         var browse = Btn("Browse", Browse);
         if (section == "System")
@@ -158,13 +170,15 @@ class MainWindow : Window
         }
         page.Children.Add(Label(recovery ? "Recovery   /   Undo saved changes" : vm.Location == "" ? "Fortnite not found. Browse to enable GPU and fullscreen settings." : "Fortnite detected   ·   Reversible settings are backed up before changes", 14, Muted));
         page.Children.Add(Row(ApplyButton(0), UndoButton(0), browse));
+        page.Children.Add(Label("Apply All includes power, Game Mode, GPU and recording. Cleanup requires consent. Compatibility, priority and refresh are individual tests.", 13, Muted));
         string[] tips = ["","Favor performance over energy savings. Laptops may drain faster.",
             "Help Windows prioritize gameplay.","Ask Windows to use the fastest GPU for Fortnite.",
-            "Try traditional fullscreen behavior if you notice stutter.",
+            "Only try this for a repeatable fullscreen issue. Windows defaults usually perform as well.",
             "Stop Windows from recording gameplay in the background.",
             "Remove files older than seven days from Temp. Permanent. Cannot be undone.",
-            "Request High priority for this session. Windows may deny access."];
-        for (int i = 1; i <= 7; i++)
+            "Request High priority for this session. Other apps may lag. Windows may deny access.",
+            "Test the highest matching primary display rate for this sign-in. Confirm within 15 seconds or it reverts. May drain battery faster."];
+        for (int i = 1; i <= 8; i++)
         {
             var actions = Row(ApplyButton(i)); if (i != 6) actions.Children.Add(UndoButton(i));
             var card = new DockPanel();
@@ -178,6 +192,7 @@ class MainWindow : Window
     }
     Button ApplyButton(int id) => Btn(id == 0 ? "Apply All" : "Apply", () =>
     {
+        if (id == 8) return vm.TestDisplay(KeepDisplay);
         if (id is not (0 or 6)) return vm.Apply(id, false, false);
         page.Children.Clear();
         scroll.ScrollToTop();

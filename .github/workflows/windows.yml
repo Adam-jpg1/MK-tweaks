@@ -74,6 +74,8 @@ jobs:
               if ($app.MainWindowTitle -eq 'Tweaks - Playtest' -and $app.Responding) { break }
             }
             if ($app.MainWindowTitle -ne 'Tweaks - Playtest' -or !$app.Responding) { throw 'Playtest failed to open' }
+            & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File ./CaptureCheck/Navigation.ps1 -ProcessId $app.Id
+            if ($LASTEXITCODE) { throw 'Navigation check failed' }
             $app.CloseMainWindow() | Out-Null
             if (!$app.WaitForExit(10000)) { throw 'Playtest failed to close' }
           } finally {

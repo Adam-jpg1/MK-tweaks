@@ -10,7 +10,7 @@ static class Hardware
     [DllImport("kernel32.dll")] static extern bool DeviceIoControl(SafeFileHandle h, uint code, byte[] input, int len, [Out] byte[] output, int size, out int read, IntPtr overlap);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern bool GetVolumePathName(string path, System.Text.StringBuilder root, int size);
-    static string? Ssd(string path)
+    internal static string? Ssd(string path)
     {
         var root = new System.Text.StringBuilder(1024);
         if (path == "" || !GetVolumePathName(path, root, 1024) || root.Length != 3 || new DriveInfo(root.ToString()).DriveType != DriveType.Fixed) return null;
