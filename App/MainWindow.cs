@@ -45,9 +45,25 @@ class MainWindow : Window
         return b;
     }
     Button Click(string title, Action action, bool primary = false) => Btn(title, () => { action(); return Task.CompletedTask; }, primary);
+    static StackPanel Branding()
+    {
+        var logo = new Grid { Width = 62, Height = 32, Margin = new(5, 0, 6, 0) };
+        var m = Geometry.Parse("M0,132 L43,0 90,51 155,0 155,100 126,125 126,54 83,92 55,56 38,106 Z");
+        var k = Geometry.Parse("M167,0 H199 V36 L243,0 H298 L238,52 306,119 H255 L199,65 V119 H151 L167,106 Z");
+        logo.Children.Add(new System.Windows.Shapes.Path
+        {
+            Data = new CombinedGeometry(GeometryCombineMode.Union, m, k),
+            Stretch = Stretch.Uniform,
+            Fill = new LinearGradientBrush(Color.FromRgb(242,242,244), Color.FromRgb(105,106,110), 12)
+        });
+        var brand = new StackPanel { Orientation = Orientation.Horizontal };
+        brand.Children.Add(logo);
+        brand.Children.Add(Label("Tweaks", 19));
+        return brand;
+    }
     MainWindow()
     {
-        DataContext = vm; Title = "MK Fortnite Optimizer"; FontFamily = new("Segoe UI"); FontSize = 14; Foreground = Ink;
+        DataContext = vm; Title = "Tweaks"; FontFamily = new("Segoe UI"); FontSize = 14; Foreground = Ink;
         var area = SystemParameters.WorkArea;
         Width = Math.Min(1000, area.Width); Height = Math.Min(680, area.Height);
         MinWidth = Math.Min(630, Width); MinHeight = Math.Min(430, Height);
@@ -61,7 +77,7 @@ class MainWindow : Window
         var title = new DockPanel { Background = Brushes.Transparent, Margin = new(3, 0, 2, 8) };
         var controls = Row(toggle, Click("—", () => WindowState = WindowState.Minimized), Click("×", Close));
         DockPanel.SetDock(controls, Dock.Right); title.Children.Add(controls);
-        var brand = Label("MK   /   Fortnite Optimizer", 19); brand.VerticalAlignment = VerticalAlignment.Center;
+        var brand = Branding(); brand.VerticalAlignment = VerticalAlignment.Center;
         title.Children.Add(brand);
         title.MouseLeftButtonDown += (_, e) => { if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed) DragMove(); };
         DockPanel.SetDock(title, Dock.Top); layout.Children.Add(title);
@@ -110,12 +126,11 @@ class MainWindow : Window
             activate.IsDefault = true;
             // A TextBox can only belong to one visual parent.
             if (input.Parent is Panel p) p.Children.Remove(input);
-            var box = Card(Stack(Label("MK", 36), Label("Activate your optimizer", 24), Label("Enter the key you received in Discord.", 14, Muted),
+            var box = Card(Stack(Label("Activate Tweaks", 24), Label("Enter the key you received in Discord.", 14, Muted),
                 Label("MK-XXXX-XXXX-XXXX-XXXX", 13, Muted), input, activate, discord(),
                 Click("Restore changes without a key", () => { recovery = true; section = "Optimize"; vm.Report("Recovery", "Undo only"); Draw(); })));
             box.MaxWidth = 432; box.Margin = new(6, 14, 6, 10); page.Children.Add(box); return;
         }
-        nav.Children.Add(Label("MK", 36));
         foreach (var name in new[] { "Optimize", "Presets", "System" })
             nav.Children.Add(Click(name, () => { section = name; vm.Report("Opened", name); Draw(); scroll.ScrollToTop(); }, section == name));
         nav.Children.Add(Label("COMMUNITY", 12, Muted)); nav.Children.Add(discord());

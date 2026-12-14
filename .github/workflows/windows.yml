@@ -24,7 +24,7 @@ jobs:
             if (!$app.WaitForInputIdle(30000)) { throw 'Startup timeout' }
             Start-Sleep 5
             $app.Refresh()
-            if ($app.HasExited -or !$app.Responding -or $app.MainWindowTitle -ne 'MK Fortnite Optimizer') {
+            if ($app.HasExited -or !$app.Responding -or $app.MainWindowTitle -ne 'Tweaks') {
               throw 'Window did not open'
             }
             # .NET 10 links CoreCLR into singlefilehost. WPF extracts native libraries.

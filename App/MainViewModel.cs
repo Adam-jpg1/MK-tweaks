@@ -37,7 +37,7 @@ class MainViewModel
     {
         if (Busy) { Report("Busy", "Please wait", "Skipped"); return; }
         Busy = true; Changed?.Invoke();
-        try { await Guard("Optimizer", action); }
+        try { await Guard("Tweaks", action); }
         finally { Busy = false; Changed?.Invoke(); }
     }
     public Task Activate(string? key) => Work(async () =>
