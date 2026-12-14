@@ -1,0 +1,10 @@
+bin/
+obj/
+out/
+*.csv
+*.pem
+*.key
+.dev.vars*
+.env*
+.wrangler/
+node_modules/
